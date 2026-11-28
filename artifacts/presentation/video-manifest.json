@@ -1,0 +1,12 @@
+{
+  "video": "HeatShift-presentation.mp4",
+  "narration_duration_seconds": 552.3374149659863,
+  "video_duration_seconds": 557.65,
+  "slide_count": 10,
+  "resolution": "1280x720",
+  "narration": "Offline Windows System.Speech synthesized voice",
+  "visuals": "Slides rendered from saved authentic CUDA execution artifacts",
+  "live_screen_recording": false,
+  "duration_requirement": "PASS",
+  "full_audio_video_decode": "PASS"
+}

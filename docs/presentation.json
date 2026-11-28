@@ -1,0 +1,67 @@
+[
+  {
+    "title": "HeatShift",
+    "subtitle": "CUDA thermal-change screening",
+    "bullets": ["A practical GPU image-processing capstone", "Distinguish emerging heat from stable warm infrastructure", "Real NVIDIA execution, reproducible data, measurable results"],
+    "narration": "Welcome to HeatShift, a GPU thermal change screening project. The goal is to turn two large temperature images into an interpretable map of newly emerging hotspots. Instead of only asking which pixels are hot, the program asks which areas have become unusually hotter since the previous observation. That distinction matters because a factory roof can already be warm without representing a new event. This capstone connects CUDA programming to a practical remote sensing workflow. The presentation uses actual outputs and measured benchmarks from an NVIDIA GPU. The scenes are synthetic, and this is an educational screening prototype, not a validated wildfire detector or an emergency warning system."
+  },
+  {
+    "title": "The problem",
+    "subtitle": "Temperature alone is not enough",
+    "bullets": ["Stable industrial heat should not trigger a new-event alert", "Ambient warming affects the entire scene", "Single-pixel sensor spikes can mimic extreme heat"],
+    "image": "artifacts/demo/02_after.png",
+    "narration": "The image on this slide contains three kinds of information. There is a warm rectangular industrial area that existed in the earlier image. There are three newly heated regions that are the events we want to identify. There are also isolated bright pixels representing sensor spikes. A simple temperature threshold would confuse some of these cases. Comparing two frames helps reject stable infrastructure, but ordinary ambient warming would still shift every pixel. Finally, noisy spikes need spatial filtering. HeatShift addresses all three issues with a small, explainable pipeline rather than a large machine learning model. The required inputs are aligned temperature rasters in degrees Celsius, not ordinary color photographs."
+  },
+  {
+    "title": "Reproducible input data",
+    "subtitle": "A controlled experiment with known answers",
+    "bullets": ["Deterministic terrain, three heat regions, and sensor noise", "Known scene-wide warming: +2 C", "NPZ input: before, after, optional binary truth"],
+    "image": "artifacts/demo/01_before.png",
+    "narration": "The input generator creates a smooth terrain background, a stable industrial heat source, and three Gaussian shaped emerging heat regions. Independent sensor noise is added to both observations, and rare extreme spikes are added to the later observation. The seed is fixed so another reviewer can regenerate the same experiment. We also generate a clean binary reference mask from the known temperature increases before noise and filtering. This makes correctness checks possible without downloading externally licensed images. The input is saved as a compressed NumPy archive with before and after arrays and an optional truth array. Real aligned Celsius rasters can use the same format, but their calibration and registration remain the user's responsibility."
+  },
+  {
+    "title": "The processing pipeline",
+    "subtitle": "Three custom CUDA kernels plus a GPU median",
+    "bullets": ["Estimate ambient drift = median(after - before)", "Horizontal and vertical shared-memory box filters", "Classify corrected rise >= 6 C and temperature >= 40 C"],
+    "narration": "Processing begins by estimating ambient drift as the median of the raw pixel differences. CuPy computes that median on the GPU. Both images then pass through a horizontal box filter followed by a vertical box filter. With the default radius of three, this is equivalent to a seven by seven neighborhood average, using clamped edges. A third custom CUDA kernel subtracts the smoothed observations and removes the estimated drift. It marks a pixel when the corrected increase reaches six degrees and the smoothed current temperature reaches forty degrees. These are configurable demonstration thresholds, not established fire detection thresholds. The output includes temperature, corrected change, and a binary decision mask, so the result can be inspected rather than treated as a black box."
+  },
+  {
+    "title": "Why CUDA helps",
+    "subtitle": "Parallel pixels and reused neighborhood data",
+    "bullets": ["16 x 16 thread blocks; partial edge blocks are supported", "Shared-memory tiles include the filter halo", "Separable filtering reduces neighborhood work", "CuPy compiles kernels.cu through NVRTC; no nvcc needed"],
+    "narration": "Each CUDA block contains sixteen by sixteen threads. Threads cooperatively load a shared memory tile that includes the neighborhood halo. A synchronization barrier makes the tile available before each thread computes its output. All threads participate in that barrier, including threads in partial blocks near image boundaries. Only then do out of bounds threads return. This avoids a common synchronization bug. Splitting a square box filter into horizontal and vertical passes reduces work from forty nine samples to fourteen samples per pixel per image for the default window. Loading both observations within the same kernels also shares launch overhead. Python orchestrates the launches, but the neighborhood arithmetic and classification execute as CUDA C plus plus kernels on the GPU."
+  },
+  {
+    "title": "Command-line demonstration",
+    "subtitle": "Generate, process, validate, and export",
+    "bullets": ["python heatshift.py info", "python heatshift.py generate --width 1024 --height 1024", "python heatshift.py run --input data/scene.npz --repeats 7", "Outputs: PNG images, result.npz, hotspots.csv, metrics.json"],
+    "image": "artifacts/demo/03_hotspots.png",
+    "narration": "The demonstration follows a reproducible command line workflow. First, the info command confirms the actual CUDA device and reports runtime versions. Next, generate creates the input archive. The run command loads the two observations, validates their shape and numeric values, runs the GPU pipeline, and compares its outputs against an independent NumPy implementation. If validation fails, the command exits with an error instead of quietly substituting CPU processing. A successful run exports before and after images, the detected mask, a comparison panel, a compressed numerical result, and a CSV listing hotspot coordinates and temperatures. The saved demo identifies {hotspot_pixels} pixels as emerging hotspots. The bright mask regions shown here are produced by the real GPU run, not drawn manually."
+  },
+  {
+    "title": "Correctness before performance",
+    "subtitle": "The implementation must produce the right answer",
+    "bullets": ["11 tests passed; no GPU tests were skipped", "Zero CPU/GPU mask mismatches at every benchmark size", "Synthetic precision: {precision}; recall: {recall}", "Synthetic intersection-over-union: {iou}"],
+    "image": "artifacts/demo/comparison.png",
+    "narration": "The test suite covers the behaviors that could make this pipeline misleading. Uniform ambient warming and stable hot infrastructure must not create new detections. A broad emerging hotspot must be found while an isolated spike is suppressed. GPU tests cover tiny images, nonmultiple tile dimensions, maximum halo radius, even sized median inputs, and inclusive threshold boundaries. Command line tests also generate data, process it, and reload the saved results. All eleven tests passed without skipped GPU tests. The saved synthetic demo has precision of {precision}, recall of {recall}, and intersection over union of {iou}. Across all benchmark sizes, the CPU and GPU decision masks matched exactly. These measurements establish implementation consistency on controlled data, not clinical or environmental validity on real observations."
+  },
+  {
+    "title": "Measured GPU performance",
+    "subtitle": "{gpu} | four frame-pair sizes | seven repeats",
+    "bullets": ["Largest frame: 4096 x 4096 = 16,777,216 pixels", "CPU: {cpu_ms} ms; GPU-resident: {gpu_ms} ms", "GPU including transfers: {transfer_ms} ms", "Speedup: {resident_speedup}x resident; {transfer_speedup}x with transfers"],
+    "image": "artifacts/benchmark/benchmark.png",
+    "narration": "The benchmark processes four frame pairs in one invocation, from five hundred and twelve squared through four thousand and ninety six squared. The largest pair contains over sixteen million pixels per observation. On the {gpu}, the recorded CPU median latency for that pair is {cpu_ms} milliseconds. The GPU resident median is {gpu_ms} milliseconds, and the transfer inclusive GPU latency is {transfer_ms} milliseconds. That corresponds to {resident_speedup} times speedup for resident data and {transfer_speedup} times speedup including transfers. CUDA events measure the resident pipeline, while a synchronized wall clock measures upload, processing, and download. Compilation, warm up, allocation, input generation, validation, plotting, and file writing are excluded from both processing comparisons. Those exclusions are documented, so these numbers are not presented as total command execution time."
+  },
+  {
+    "title": "Challenges and limitations",
+    "subtitle": "What the results do and do not establish",
+    "bullets": ["Transfers reduce the apparent acceleration", "Median drift is biased when much of the scene changes", "Box smoothing can erase very small hotspots", "No geolocation, registration, or operational safety validation"],
+    "narration": "Several lessons are more important than the largest speedup number. Data transfers substantially reduce the advantage compared with keeping arrays resident on the GPU. Median correction is robust to isolated spikes, but it is not a perfect ambient estimator. The generated warming is two degrees, while the demo estimates about two point three four degrees because the broad new heat regions and noise shift the distribution. If most of an image changes, this estimator can remove the event we are trying to detect. Spatial smoothing also trades sensitivity to tiny hotspots for resistance to noise. Real deployment would require radiometric calibration, aligned frames, geographic coordinates, and validation on representative thermal observations. This prototype should therefore support investigation, not automate emergency decisions."
+  },
+  {
+    "title": "Reproduce and extend",
+    "subtitle": "A complete local submission package",
+    "bullets": ["Pinned dependencies; PowerShell scripts; Makefile; tests", "Saved inputs, outputs, logs, CSV benchmarks, and this video", "Next steps: real thermal data, region grouping, tiled streaming", "Publish the repository and video before submitting their URLs"],
+    "narration": "The repository includes pinned Python dependencies, CUDA source, command line code, setup and execution scripts, a Makefile, automated tests, and saved execution evidence. CUDA runtime components are installed into the project environment, so the demonstration does not depend on a system wide CUDA compiler. This video uses offline synthesized narration over slides built from authentic output images and benchmark files. It is not a live screen capture. The next useful extensions would be evaluating real thermal datasets, grouping adjacent pixels into event regions, and streaming larger rasters through bounded memory tiles. Before submission, the project and presentation must be uploaded to public or reviewer accessible locations. The learner should also understand, adapt, and explain the work, and complete the course's minimum eight hours of engagement. Thank you for watching HeatShift."
+  }
+]
