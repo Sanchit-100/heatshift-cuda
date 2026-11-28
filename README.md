@@ -171,37 +171,6 @@ All **11 tests passed**, including GPU edge cases and CLI round trips.
 Useful extensions are real-data validation, connected-region summaries,
 reference-background drift estimation, and tiled streaming.
 
-## Presentation and submission
-
-- [Submission fields and publishing instructions](docs/SUBMISSION.md)
-- [Project description](docs/PROJECT_DESCRIPTION.md)
-- [Validation evidence](docs/VALIDATION.md)
-- [Presentation script and slide content](docs/presentation.json)
-- [Narrated presentation video](artifacts/presentation/HeatShift-presentation.mp4)
-
-The video uses offline synthesized narration with real generated outputs and
-measurements; it is not a live desktop recording. Rebuild it on Windows with:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-media.txt
-powershell -ExecutionPolicy Bypass -File scripts\presentation.ps1
-powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-```
-
-The packaging script creates `submission/HeatShift-source.zip`,
-`submission/HeatShift-proof.zip`, and checksums. It excludes the virtual
-environment and the supplied rubric PDF. The public repository is
-[Sanchit-100/heatshift-cuda](https://github.com/Sanchit-100/heatshift-cuda).
-A reviewer-accessible presentation share URL still requires a separate video upload.
-
-The PDF rubric uses **40% code, 20% evidence, 20% description, 20% presentation**;
-the pasted assignment mentions 50% for code. This package addresses both sets of
-criteria, but the course determines the official weights.
-
-The assignment requires at least **eight hours** of learner work. This generated
-package does not certify those hours. Review, adapt, experiment, and rehearse the
-project yourself, following your course's academic-integrity requirements.
-
 ## References
 
 - [Official CuPy installation and CUDA component wheels](https://docs.cupy.dev/en/stable/install.html)
